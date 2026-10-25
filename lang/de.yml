@@ -1,0 +1,9 @@
+de:
+  SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
+    SINGULARNAME: 'Lokale Liefergebiet-Methode'
+    PLURALNAME: 'Lokale Liefergebiet-Methoden'
+    db_MinOrderAmount: 'Mindestbestellwert'
+    MinOrderAmountDesc: 'Mindestbestellwert (Zwischensumme) für die Lieferung in dieses Gebiet. 0 bedeutet kein Mindestwert. Darunter wird die Liefermethode an der Kasse mit einer „noch X hinzufügen“-Meldung blockiert (Abholung, falls angeboten, bleibt verfügbar) — die Bestellsumme wird nie verändert.'
+    MinOrderMessage: 'Der Mindestbestellwert für die Lieferung beträgt {min}. Bitte fügen Sie noch {shortfall} hinzu, damit Ihre Bestellung geliefert wird.'
+  SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
+    OutOfArea: 'Leider liefern wir derzeit nicht in Ihr Gebiet.'

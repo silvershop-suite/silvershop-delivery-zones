@@ -1,0 +1,11 @@
+---
+Name: silvershop-delivery-zones
+After:
+  - silvershop-shipping
+---
+SilverShop\Model\Order:
+  extensions:
+    - SilverShop\DeliveryZones\Extension\OrderDeliveryZoneExtension
+SilverShop\Page\CheckoutPageController:
+  extensions:
+    - SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension

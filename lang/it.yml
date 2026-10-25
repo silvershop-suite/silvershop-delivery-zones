@@ -1,0 +1,9 @@
+it:
+  SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
+    SINGULARNAME: 'Metodo di zona di consegna locale'
+    PLURALNAME: 'Metodi di zona di consegna locale'
+    db_MinOrderAmount: 'Importo minimo ordine'
+    MinOrderAmountDesc: "Importo minimo dell'ordine (subtotale) richiesto per la consegna in questa zona. Lascia 0 per nessun minimo. Al di sotto, il metodo di consegna viene bloccato al checkout con un messaggio « aggiungi ancora X » (il ritiro, se offerto, resta disponibile) — non modifica mai il totale dell'ordine."
+    MinOrderMessage: "L'ordine minimo per la consegna è {min}. Aggiungi ancora {shortfall} per far consegnare il tuo ordine."
+  SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
+    OutOfArea: 'Spiacenti, al momento non effettuiamo consegne nella tua zona.'

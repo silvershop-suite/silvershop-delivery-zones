@@ -1,0 +1,9 @@
+fr:
+  SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
+    SINGULARNAME: 'Méthode de zone de livraison locale'
+    PLURALNAME: 'Méthodes de zone de livraison locale'
+    db_MinOrderAmount: 'Montant minimum de commande'
+    MinOrderAmountDesc: "Montant minimum de commande (sous-total) requis pour la livraison dans cette zone. Laissez à 0 pour aucun minimum. En dessous, la méthode de livraison est bloquée au paiement avec un message « ajoutez encore X » (le retrait, s'il est proposé, reste disponible) — le total de la commande n'est jamais modifié."
+    MinOrderMessage: 'Le montant minimum de commande pour la livraison est de {min}. Veuillez ajouter encore {shortfall} pour faire livrer votre commande.'
+  SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
+    OutOfArea: 'Désolé, nous ne livrons pas actuellement dans votre région.'

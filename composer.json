@@ -1,0 +1,84 @@
+{
+    "name": "silvershop-suite/delivery-zones",
+    "description": "Local-delivery zones for SilverShop: a postcode-keyed availability gate, a per-zone delivery fee, and a first-class per-zone minimum-order gate with a proper \"add X more\" / \"we don't deliver to your area\" checkout message — built on silvershop/shipping's zone engine (DeliveryZoneShippingMethod extends ZonedShippingMethod).",
+    "type": "silverstripe-vendormodule",
+    "license": "BSD-3-Clause",
+    "keywords": [
+        "silverstripe",
+        "silvershop",
+        "ecommerce",
+        "shop",
+        "shipping",
+        "delivery",
+        "local-delivery",
+        "zones",
+        "postcode",
+        "minimum-order"
+    ],
+    "authors": [
+        {
+            "name": "Remy Vaartjes",
+            "email": "remy@xd.nl",
+            "role": "Lead developer"
+        },
+        {
+            "name": "SilverShop-Suite Contributors"
+        }
+    ],
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/RVXD/silvershop-shipping.git"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "silverstripe/framework": "^6.0",
+        "silvershop/core": "^6",
+        "silvershop/shipping": "^4"
+    },
+    "require-dev": {
+        "cambis/silverstan": "^2.1",
+        "silverstripe/recipe-testing": "^4",
+        "silverstripe/sqlite3": "^4",
+        "squizlabs/php_codesniffer": "^3.0"
+    },
+    "suggest": {
+        "silvershop-suite/delivery-scheduling": "Adds delivery + pickup time-slot scheduling (windows, capacity, lead/prep, same-day cutoff, the checkout date+slot picker) on top of the zones this module gates.",
+        "silvershop-suite/click-and-collect": "Adds an addressless pickup method alongside delivery; a below-minimum delivery cart can still check out as pickup.",
+        "silvershop-suite/store-profile": "Supplies the shop address — the origin for radius-based zones (v2).",
+        "silvershop-suite/storefront": "Ships the styled checkout delivery messaging (under-minimum / out-of-area notices)."
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "SilverShop\\DeliveryZones\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SilverShop\\DeliveryZones\\Tests\\": "tests/php/"
+        }
+    },
+    "prefer-stable": true,
+    "minimum-stability": "dev",
+    "config": {
+        "allow-plugins": {
+            "composer/installers": true,
+            "silverstripe/recipe-plugin": true,
+            "silverstripe/vendor-plugin": true,
+            "php-http/discovery": false
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "test:coverage": "vendor/bin/phpunit --coverage-html coverage --coverage-text",
+        "stan": "vendor/bin/phpstan analyse --configuration=phpstan.neon --memory-limit=-1",
+        "lint": "vendor/bin/phpcs",
+        "lint:fix": "vendor/bin/phpcbf"
+    }
+}
