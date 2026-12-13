@@ -51,8 +51,8 @@ Then run `dev/build?flush=all`. In **Settings → Shipping methods** add a *Loca
 delivery fee), and optionally a **minimum order amount**. It then appears in the checkout shipping-method
 list for buyers whose address falls in the zone.
 
-Requires `silvershop/core ^6` and `silvershop/shipping ^4`. The shipping dependency is the RVXD fork
-(declared as a VCS repository in `composer.json`); upstream Packagist carries only the 3.x line.
+Requires `silvershop/core ^6` and `silvershop/shipping ^3.3` (3.3 has the fixes for an address outside every zone and for
+the shipping method in the stepped checkout).
 
 Optional integrations (auto-detected):
 

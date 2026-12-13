@@ -35,8 +35,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-composer-
 
-      # silvershop/core is only published as a dev branch; the hard-dep silvershop/shipping ^4 comes from the
-      # RVXD fork declared as a VCS repository in composer.json (upstream Packagist only carries 3.x).
       - name: Install dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 

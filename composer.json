@@ -25,17 +25,11 @@
             "name": "SilverShop-Suite Contributors"
         }
     ],
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/RVXD/silvershop-shipping.git"
-        }
-    ],
     "require": {
         "php": "^8.3",
         "silverstripe/framework": "^6.0",
         "silvershop/core": "^6",
-        "silvershop/shipping": "^4"
+        "silvershop/shipping": "^3.3"
     },
     "require-dev": {
         "cambis/silverstan": "^2.1",
