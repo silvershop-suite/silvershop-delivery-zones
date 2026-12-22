@@ -1,9 +1,12 @@
 nl:
   SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
-    SINGULARNAME: 'Bezorgzone-methode'
-    PLURALNAME: 'Bezorgzone-methodes'
+    SINGULARNAME: 'Bezorgmethode met zones'
+    PLURALNAME: 'Bezorgmethodes met zones'
     db_MinOrderAmount: 'Minimale bestelwaarde'
-    MinOrderAmountDesc: 'Minimale bestelwaarde (subtotaal) vereist voor bezorging in deze zone. Laat op 0 staan voor geen minimum. Daaronder wordt de bezorgmethode bij het afrekenen geblokkeerd met een "voeg nog X toe"-melding (afhalen, indien aangeboden, blijft beschikbaar) — het verandert nooit het ordertotaal.'
-    MinOrderMessage: 'De minimale bestelwaarde voor bezorging is {min}. Voeg nog {shortfall} toe om je bestelling te laten bezorgen.'
+    MinOrderAmountDesc: 'Vanaf dit bedrag bezorgt de winkel: de producten, vóór korting en bezorgkosten. Daaronder zegt de checkout hoeveel er nog bij moet. 0 = geen minimum. Een ander minimum in een andere zone? Voeg een tweede methode toe.'
+    MinOrderMessage: 'Bezorgen kan vanaf {min}. Voeg nog {shortfall} toe om de bestelling te laten bezorgen.'
+    Zone: 'Zone'
   SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
-    OutOfArea: 'Sorry, we bezorgen momenteel niet in jouw regio.'
+    OutOfArea: 'Sorry, op dit adres bezorgen we niet.'
+  SilverShop\DeliveryZones\Extension\ZoneRegionExtension:
+    PostalCodeDesc: 'Voor eigen bezorging: een of meer postcodes, met komma''s ertussen. 2132 geldt ook voor 2132 AB, 2130-2139 is een reeks, 21* is alles wat met 21 begint en * is overal. Andere verzendmethodes met zones kennen alleen één exacte postcode of *.'

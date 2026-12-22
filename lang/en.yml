@@ -3,7 +3,10 @@ en:
     SINGULARNAME: 'Local delivery zone method'
     PLURALNAME: 'Local delivery zone methods'
     db_MinOrderAmount: 'Minimum order amount'
-    MinOrderAmountDesc: 'Minimum order subtotal required for delivery in this zone. Leave at 0 for no minimum. Below it the delivery method is blocked at checkout with an "add X more" message (pickup, if offered, stays available) — it never changes the order total.'
+    MinOrderAmountDesc: 'From this amount the shop delivers: the products, before discount and delivery costs. Below it the checkout says how much to add. 0 = no minimum. For another minimum in another zone, add a second method.'
     MinOrderMessage: 'Minimum order for delivery is {min}. Please add {shortfall} more to have your order delivered.'
+    Zone: 'Zone'
   SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
-    OutOfArea: "Sorry, we don't currently deliver to your area."
+    OutOfArea: 'Sorry, we don''t deliver to this address.'
+  SilverShop\DeliveryZones\Extension\ZoneRegionExtension:
+    PostalCodeDesc: 'For local delivery: one or more postcodes, separated by commas. 2132 also covers 2132 AB, 2130-2139 is a range, 21* is everything that starts with 21 and * is everywhere. Other zoned shipping methods only take one exact postcode or *.'

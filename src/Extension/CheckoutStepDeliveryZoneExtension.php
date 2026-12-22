@@ -13,82 +13,125 @@ use SilverStripe\Core\Convert;
 use SilverStripe\Core\Extension;
 use SilverStripe\Forms\Form;
 use SilverStripe\Forms\LiteralField;
+use SilverStripe\Forms\Validation\CompositeValidator;
+use SilverStripe\Model\ArrayData;
 
 /**
- * Wires the delivery-zone minimum-order gate + messaging into the stepped-checkout shipping-method step.
+ * Delivery by the shop itself in the checkout:
  *
- * The step ({@link \SilverShop\Shipping\Checkout\Step\CheckoutStepShippingMethod}) is itself an
- * {@link Extension} applied to {@link CheckoutPageController} and fires updateShippingMethodForm /
- * onSetShippingMethod on the controller — so this extension lives on the controller too, and hooks those
- * events with no core or theme edits. It does two things:
+ * - the step where the shipping method is chosen says so when nothing can be delivered to the address, or how much to
+ *   add for delivery, and doesn't continue with a delivery method below its minimum;
+ * - a later step goes back to that one when the cart dropped below the minimum afterwards;
+ * - the cards of silvershop-suite/storefront-components say how much to add (stepped and one page).
  *
- *  - attaches {@link DeliveryMinimumValidator} so "Continue" is blocked (with the "add X more" message) when
- *    the chosen delivery-zone method's minimum is not met;
- *  - injects an informational notice: "we don't deliver to your area" when a delivery method exists but no
- *    zone matched the address, or the under-minimum hint for an available-but-below-minimum delivery method.
+ * The one-page form itself is checked in {@see OrderDeliveryZoneExtension}.
  *
  * @extends Extension<CheckoutPageController>
  */
 class CheckoutStepDeliveryZoneExtension extends Extension
 {
-    public function updateShippingMethodForm(Form $form): void
+    private const STEP = 'shippingmethod';
+
+    protected function updateShippingMethodForm(Form $form): void
     {
         $order = ShoppingCart::curr();
         if ($order === null || !$order->exists()) {
             return;
         }
 
-        // Gate: block Continue when the chosen delivery-zone method's minimum is not met.
-        $form->setValidator(DeliveryMinimumValidator::create()->setOrder($order));
+        // Next to a validator another module may have set, not instead of it.
+        $minimum = DeliveryMinimumValidator::create()->setOrder($order);
+        $existing = $form->getValidator();
+        $form->setValidator($existing ? CompositeValidator::create([$existing, $minimum]) : $minimum);
 
-        $notice = $this->deliveryNotice($order);
+        $notice = $this->notice($order);
         if ($notice !== '') {
-            $form->Fields()->unshift(LiteralField::create('DeliveryZoneNotice', $notice));
+            $form->Fields()->unshift(LiteralField::create(
+                'DeliveryZoneNotice',
+                '<p class="message warning">' . Convert::raw2xml($notice) . '</p>'
+            ));
         }
     }
 
     /**
-     * Build the informational notice (out-of-area, or an under-minimum hint) for the current cart, or '' when
-     * there is nothing to say. Returned as a safe HTML fragment: the out-of-area copy is escaped, and the
-     * under-minimum message is built from shop-formatted amounts only.
+     * Back to the delivery step with a method the cart no longer qualifies for, unless an earlier step isn't finished.
+     *
+     * @param array<string, mixed> $steps
      */
-    private function deliveryNotice(Order $order): string
+    protected function updateFirstIncompleteCheckoutStep(
+        ArrayData $result,
+        ?Order $order = null,
+        array $steps = []
+    ): void {
+        $names = array_keys($steps);
+        $position = array_search(self::STEP, $names, true);
+        if ($position === false || !$order instanceof Order || $order->DeliveryMeetsMinimum()) {
+            return;
+        }
+        $current = array_search((string) $result->getField('Step'), $names, true);
+        if ($current === false || $current > $position) {
+            $result->setField('Step', self::STEP);
+        }
+    }
+
+    /**
+     * On the card of a delivery method in silvershop-suite/storefront-components: how much to add.
+     *
+     * @param string $html
+     * @param mixed $method
+     */
+    protected function updateSilverShopShippingCard(&$html, $method): void
     {
-        $enabledDeliveryMethods = DeliveryZoneShippingMethod::get()->filter('Enabled', 1);
-        if (!$enabledDeliveryMethods->exists()) {
+        $order = ShoppingCart::curr();
+        if (!$method instanceof DeliveryZoneShippingMethod || !$order instanceof Order) {
+            return;
+        }
+        $message = $method->getMinimumOrderMessage((float) $order->SubTotal());
+        if ($message !== '') {
+            $html .= '<span class="silvershop-checkout-option__description">' . Convert::raw2xml($message) . '</span>';
+        }
+    }
+
+    /**
+     * What to say above the methods, or '' when there is nothing to say.
+     */
+    private function notice(Order $order): string
+    {
+        $address = $order->getShippingAddress();
+        if (!DeliveryZoneShippingMethod::get()->filter('Enabled', 1)->exists() || !$address?->exists()) {
             return '';
         }
 
-        $address = $order->getShippingAddress();
-        $hasAddress = $address !== null && $address->exists();
-
-        // Which delivery-zone methods are actually available for this address (zone matched + rate returned)?
-        $available = [];
-        foreach ($order->getShippingEstimates() as $estimate) {
-            if ($estimate instanceof DeliveryZoneShippingMethod) {
-                $available[] = $estimate;
-            }
-        }
-
-        // Out-of-area: we offer delivery somewhere, an address is set, but nothing matched here.
-        if ($hasAddress && $available === []) {
-            return '<p class="message warning">'
-                . Convert::raw2xml(_t(
-                    self::class . '.OutOfArea',
-                    "Sorry, we don't currently deliver to your area."
-                ))
-                . '</p>';
-        }
-
-        // Under-minimum hint for an available delivery method the cart does not yet qualify for.
         $subtotal = (float) $order->SubTotal();
-        foreach ($available as $method) {
-            $message = $method->getMinimumOrderMessage($subtotal);
-            if ($message !== '') {
-                return '<p class="message warning">' . Convert::raw2xml($message) . '</p>';
+        $closest = null;
+        $isSent = false;
+        foreach ($order->getShippingEstimates() as $method) {
+            if (!$method instanceof DeliveryZoneShippingMethod) {
+                // A carrier that goes there: the address isn't out of reach. Pickup needs no address.
+                $isSent = $isSent || $method->requiresAddress();
+                continue;
+            }
+            if ($method->meetsMinimumOrder($subtotal)) {
+                return '';
+            }
+            if ($closest === null || $method->MinOrderAmount < $closest->MinOrderAmount) {
+                $closest = $method;
             }
         }
+        if ($closest === null) {
+            return $isSent ? '' : _t(self::class . '.OutOfArea', "Sorry, we don't deliver to this address.");
+        }
 
-        return '';
+        return $this->hasCards() ? '' : $closest->getMinimumOrderMessage($subtotal);
+    }
+
+    /**
+     * The methods are shown as cards, which say it themselves.
+     */
+    private function hasCards(): bool
+    {
+        $part = 'SilverShop\\StorefrontComponents\\Checkout\\CheckoutPart';
+
+        return class_exists($part) && $part::isEnabled();
     }
 }

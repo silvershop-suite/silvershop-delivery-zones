@@ -1,9 +1,12 @@
 it:
   SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
-    SINGULARNAME: 'Metodo di zona di consegna locale'
-    PLURALNAME: 'Metodi di zona di consegna locale'
+    SINGULARNAME: 'Metodo di consegna per zona'
+    PLURALNAME: 'Metodi di consegna per zona'
     db_MinOrderAmount: 'Importo minimo ordine'
-    MinOrderAmountDesc: "Importo minimo dell'ordine (subtotale) richiesto per la consegna in questa zona. Lascia 0 per nessun minimo. Al di sotto, il metodo di consegna viene bloccato al checkout con un messaggio « aggiungi ancora X » (il ritiro, se offerto, resta disponibile) — non modifica mai il totale dell'ordine."
-    MinOrderMessage: "L'ordine minimo per la consegna è {min}. Aggiungi ancora {shortfall} per far consegnare il tuo ordine."
+    MinOrderAmountDesc: 'Da questo importo il negozio consegna: i prodotti, prima di sconti e costi di consegna. Al di sotto il checkout indica quanto manca. 0 = nessun minimo. Per un altro minimo in un''altra zona, aggiungi un secondo metodo.'
+    MinOrderMessage: 'L''ordine minimo per la consegna è {min}. Aggiungi ancora {shortfall} per ricevere l''ordine a domicilio.'
+    Zone: 'Zona'
   SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
-    OutOfArea: 'Spiacenti, al momento non effettuiamo consegne nella tua zona.'
+    OutOfArea: 'Spiacenti, non consegniamo a questo indirizzo.'
+  SilverShop\DeliveryZones\Extension\ZoneRegionExtension:
+    PostalCodeDesc: 'Per la consegna del negozio: uno o più CAP, separati da virgole. 20121-20162 è un intervallo, 201* è tutto ciò che inizia con 201 e * è ovunque. Gli altri metodi di spedizione per zona accettano solo un CAP esatto o *.'

@@ -4,119 +4,125 @@ declare(strict_types=1);
 
 namespace SilverShop\DeliveryZones\Tests\Extension;
 
-use SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod;
-use SilverShop\Model\Address;
+use SilverShop\DeliveryZones\Tests\ZoneFixture;
 use SilverShop\Model\Order;
+use SilverShop\Shipping\Model\ShippingMethod;
 use SilverShop\Shipping\Model\Zone;
 use SilverShop\Shipping\Model\ZoneRegion;
+use SilverStripe\Control\Controller;
+use SilverStripe\Control\HTTPRequest;
+use SilverStripe\Control\Session;
+use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\Dev\SapphireTest;
 
 /**
- * The order-level delivery-zone helpers: availability detection from the shipping address, and the
- * minimum-order gate for a selected DeliveryZoneShippingMethod (compared against SubTotal).
+ * What an order knows about delivery by the shop, and the minimum in the forms that place it.
  */
 class OrderDeliveryZoneExtensionTest extends SapphireTest
 {
+    use ZoneFixture;
+
     protected $usesDatabase = true;
 
-    public function testHasDeliveryZoneMatchInArea(): void
+    public function testZoneOfTheAddress(): void
     {
-        $this->makeNzZone();
-        $order = $this->orderWithAddress('NZ');
+        $this->deliveryMethod('2132', 0, [['Rate' => 3.5]], 'Town');
+        $in = $this->orderOf(10);
+        $out = $this->orderOf(10, '9711 AB');
 
-        $this->assertTrue($order->HasDeliveryZoneMatch());
-        $this->assertStringContainsString('Local', $order->DeliveryZoneNames());
+        $this->assertTrue($in->HasDeliveryZoneMatch());
+        $this->assertSame('Town', $in->DeliveryZoneNames());
+        $this->assertFalse($out->HasDeliveryZoneMatch());
+        $this->assertSame('', $out->DeliveryZoneNames());
+        $this->assertFalse(Order::create()->HasDeliveryZoneMatch());
     }
 
-    public function testHasDeliveryZoneMatchOutOfArea(): void
+    public function testZonesOfOtherMethodsAreNotDelivery(): void
     {
-        $this->makeNzZone();
-        $order = $this->orderWithAddress('AU');
+        $method = $this->deliveryMethod('2132');
+        $world = Zone::create(['Name' => 'World']);
+        $world->write();
+        ZoneRegion::create(['ZoneID' => $world->ID])->write();
 
-        $this->assertFalse($order->HasDeliveryZoneMatch());
-        $this->assertSame('', $order->DeliveryZoneNames());
-    }
+        $this->assertFalse($this->orderOf(10, '9711 AB')->HasDeliveryZoneMatch());
 
-    public function testNoAddressMeansNoMatch(): void
-    {
-        $this->makeNzZone();
-        $order = Order::create();
-        $order->write();
-
-        $this->assertFalse($order->HasDeliveryZoneMatch());
-    }
-
-    public function testSelectedMethodMinimumGate(): void
-    {
-        $this->makeNzZone();
-        $order = $this->orderWithAddress('NZ');
-
-        $method = DeliveryZoneShippingMethod::create(['Name' => 'Local', 'Enabled' => 1, 'MinOrderAmount' => 25]);
+        $method->Enabled = false;
         $method->write();
-        $order->ShippingMethodID = $method->ID;
-        $order->write();
-
-        // No items → SubTotal 0 → below the 25 minimum.
-        $selected = $order->getSelectedDeliveryZoneMethod();
-        $this->assertNotNull($selected);
-        $this->assertSame($method->ID, $selected->ID);
-        $this->assertFalse($order->DeliveryMeetsMinimum());
-        $this->assertSame(25.0, $order->getDeliveryMinShortfall());
-        $this->assertNotSame('', $order->DeliveryMinOrderMessage());
+        $this->assertFalse($this->orderOf(10)->HasDeliveryZoneMatch());
     }
 
-    public function testNoMinimumMethodAlwaysMeets(): void
+    public function testMinimumOfTheChosenMethod(): void
     {
-        $order = $this->orderWithAddress('NZ');
-
-        $method = DeliveryZoneShippingMethod::create(['Name' => 'Local', 'Enabled' => 1, 'MinOrderAmount' => 0]);
-        $method->write();
-        $order->ShippingMethodID = $method->ID;
-        $order->write();
-
+        $order = $this->orderOf(10);
         $this->assertTrue($order->DeliveryMeetsMinimum());
-        $this->assertSame(0.0, $order->getDeliveryMinShortfall());
         $this->assertSame('', $order->DeliveryMinOrderMessage());
-    }
 
-    public function testNonDeliveryMethodIsNotGated(): void
-    {
-        $order = Order::create();
+        $order->ShippingMethodID = $this->deliveryMethod('2132', 25)->ID;
         $order->write();
+        $this->assertFalse($order->DeliveryMeetsMinimum());
+        $this->assertSame(15.0, $order->getDeliveryMinShortfall());
+        $this->assertNotSame('', $order->DeliveryMinOrderMessage());
 
-        // No delivery-zone method selected → gate is a no-op (pickup / other methods are unaffected).
-        $this->assertNull($order->getSelectedDeliveryZoneMethod());
+        $order->ShippingMethodID = $this->deliveryMethod('2132')->ID;
+        $order->write();
         $this->assertTrue($order->DeliveryMeetsMinimum());
         $this->assertSame(0.0, $order->getDeliveryMinShortfall());
     }
 
-    private function makeNzZone(): Zone
+    public function testOnePageFormIsRefusedOnTheMethodSent(): void
     {
-        $zone = Zone::create(['Name' => 'Local']);
-        $zone->write();
+        $order = $this->orderOf(10);
+        $method = $this->deliveryMethod('2132', 25);
+        $field = 'Some-Component_ShippingMethodID';
 
-        $region = ZoneRegion::create(['Country' => 'NZ', 'ZoneID' => $zone->ID]);
-        $region->write();
+        $messages = $this->validate($order, 'OrderForm', [$field => (string) $method->ID]);
+        $this->assertCount(1, $messages);
+        $this->assertSame($field, array_values($messages)[0]['fieldName']);
+        $this->assertStringContainsString('15', array_values($messages)[0]['message']);
 
-        return $zone;
+        $this->assertSame([], $this->validate($this->orderOf(25), 'OrderForm', [$field => (string) $method->ID]));
     }
 
-    private function orderWithAddress(string $country): Order
+    public function testAnotherMethodSentIsNotRefused(): void
     {
-        // Core Address requires Country/State/City/Address on write. State + City stay wildcard-matched by the
-        // zone region, so only Country decides the in-area / out-of-area match used by these tests.
-        $address = Address::create([
-            'Country' => $country,
-            'State' => 'Test State',
-            'City' => 'Test City',
-            'Address' => '1 Test Street',
-        ]);
-        $address->write();
+        $order = $this->orderOf(10);
+        $order->ShippingMethodID = $this->deliveryMethod('2132', 25)->ID;
+        $order->write();
+        $pickup = ShippingMethod::create(['Name' => 'Pickup', 'Enabled' => 1]);
+        $pickup->write();
 
-        $order = Order::create();
-        $order->ShippingAddressID = $address->ID;
+        $this->assertSame([], $this->validate($order, 'OrderForm', ['ShippingMethodID' => (string) $pickup->ID]));
+    }
+
+    public function testPaymentPageChecksTheOrdersMethodAndOtherStepsDoNot(): void
+    {
+        $order = $this->orderOf(10);
+        $order->ShippingMethodID = $this->deliveryMethod('2132', 25)->ID;
         $order->write();
 
-        return $order;
+        $this->assertCount(1, $this->validate($order, 'PaymentForm', []));
+        $this->assertSame([], $this->validate($order, 'ContactDetailsForm', ['Email' => 'a@example.com']));
+    }
+
+    /**
+     * @param array<string, string> $posted
+     * @return array<int|string, array<string, mixed>>
+     */
+    private function validate(Order $order, string $action, array $posted): array
+    {
+        $request = new HTTPRequest('POST', 'checkout/' . $action, [], $posted);
+        $request->setSession(new Session([]));
+        $request->setRouteParams(['Action' => $action]);
+        $controller = Controller::create();
+        $controller->setRequest($request);
+        $controller->pushCurrent();
+        try {
+            $result = ValidationResult::create();
+            $order->extend('onValidateDataOnCheckout', $result);
+        } finally {
+            $controller->popCurrent();
+        }
+
+        return $result->getMessages();
     }
 }

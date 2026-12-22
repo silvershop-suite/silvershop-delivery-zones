@@ -1,9 +1,12 @@
 de:
   SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
-    SINGULARNAME: 'Lokale Liefergebiet-Methode'
-    PLURALNAME: 'Lokale Liefergebiet-Methoden'
+    SINGULARNAME: 'Liefermethode mit Zonen'
+    PLURALNAME: 'Liefermethoden mit Zonen'
     db_MinOrderAmount: 'Mindestbestellwert'
-    MinOrderAmountDesc: 'Mindestbestellwert (Zwischensumme) für die Lieferung in dieses Gebiet. 0 bedeutet kein Mindestwert. Darunter wird die Liefermethode an der Kasse mit einer „noch X hinzufügen“-Meldung blockiert (Abholung, falls angeboten, bleibt verfügbar) — die Bestellsumme wird nie verändert.'
-    MinOrderMessage: 'Der Mindestbestellwert für die Lieferung beträgt {min}. Bitte fügen Sie noch {shortfall} hinzu, damit Ihre Bestellung geliefert wird.'
+    MinOrderAmountDesc: 'Ab diesem Betrag liefert der Shop: die Produkte, vor Rabatt und Lieferkosten. Darunter zeigt die Kasse, wie viel noch fehlt. 0 = kein Mindestwert. Für einen anderen Mindestwert in einer anderen Zone eine zweite Methode anlegen.'
+    MinOrderMessage: 'Der Mindestbestellwert für die Lieferung beträgt {min}. Bitte fügen Sie noch {shortfall} hinzu, damit die Bestellung geliefert wird.'
+    Zone: 'Zone'
   SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
-    OutOfArea: 'Leider liefern wir derzeit nicht in Ihr Gebiet.'
+    OutOfArea: 'Leider liefern wir nicht an diese Adresse.'
+  SilverShop\DeliveryZones\Extension\ZoneRegionExtension:
+    PostalCodeDesc: 'Für die eigene Lieferung: eine oder mehrere Postleitzahlen, durch Kommas getrennt. 10115-10249 ist ein Bereich, 101* ist alles, was mit 101 beginnt, und * ist überall. Andere Versandmethoden mit Zonen kennen nur eine genaue Postleitzahl oder *.'

@@ -5,20 +5,19 @@ declare(strict_types=1);
 namespace SilverShop\DeliveryZones\Extension;
 
 use SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod;
+use SilverShop\DeliveryZones\Service\DeliveryZones;
 use SilverShop\Model\Order;
 use SilverShop\Shipping\Model\Zone;
+use SilverStripe\Control\Controller;
 use SilverStripe\Core\Extension;
+use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\ORM\DataList;
 
 /**
- * Adds the delivery-zone availability + minimum-order helpers to an {@link Order}: whether the shipping
- * address falls in a delivery zone, and — for a selected {@link DeliveryZoneShippingMethod} — whether the
- * cart meets the per-zone minimum and by how much it falls short. These are the read-side helpers the
- * checkout gate and any storefront template consume; the actual block lives in
- * {@link \SilverShop\DeliveryZones\Forms\DeliveryMinimumValidator}.
+ * What a template or another module can ask an {@link Order} about delivery by the shop itself, and the last check of
+ * the minimum order in a checkout form.
  *
- * The minimum is compared against {@link Order::SubTotal()} (the cart line subtotal, before shipping /
- * modifiers), matching how the shipping module's own ValueMin/ValueMax rate constraints are measured.
+ * The minimum is compared with {@link Order::SubTotal()}: the products, before discount and delivery costs.
  *
  * @extends Extension<Order>
  */
@@ -29,7 +28,36 @@ class OrderDeliveryZoneExtension extends Extension
     ];
 
     /**
-     * The delivery zones matching the order's shipping address (null when there is no address, or none match).
+     * Checks the minimum when an order is placed with core's checkout forms: for the shipping method sent with the
+     * form (one page), or the order's own on the separate payment page. The step where the method is chosen has
+     * {@see \SilverShop\DeliveryZones\Forms\DeliveryMinimumValidator}; other steps aren't about delivery.
+     */
+    protected function onValidateDataOnCheckout(ValidationResult $result): void
+    {
+        $request = Controller::curr()?->getRequest();
+        if (!$request) {
+            return;
+        }
+        $field = '';
+        $method = null;
+        foreach ($request->postVars() as $name => $value) {
+            if (is_string($name) && str_ends_with($name, 'ShippingMethodID') && is_numeric($value)) {
+                $field = $name;
+                $method = DeliveryZoneShippingMethod::get()->byID((int) $value);
+            }
+        }
+        if ($field === '' && $request->param('Action') === 'PaymentForm') {
+            $method = $this->getSelectedDeliveryZoneMethod();
+        }
+        $message = $method?->getMinimumOrderMessage((float) $this->getOwner()->SubTotal()) ?? '';
+        if ($message !== '') {
+            $result->addFieldError($field, $message);
+        }
+    }
+
+    /**
+     * The zones the shop delivers to that the order's delivery address is in; null when there is no address or none
+     * matches.
      */
     public function getDeliveryZones(): ?DataList
     {
@@ -37,8 +65,10 @@ class OrderDeliveryZoneExtension extends Extension
         if ($address === null || !$address->exists()) {
             return null;
         }
+        $zones = DeliveryZones::singleton();
+        $ids = $zones->matching($address, $zones->served());
 
-        return Zone::get_zones_for_address($address);
+        return $ids === [] ? null : Zone::get()->byIDs($ids);
     }
 
     /**

@@ -9,3 +9,10 @@ SilverShop\Model\Order:
 SilverShop\Page\CheckoutPageController:
   extensions:
     - SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension
+SilverShop\Shipping\Model\ZoneRegion:
+  extensions:
+    - SilverShop\DeliveryZones\Extension\ZoneRegionExtension
+# Room for several postcodes and ranges in one region (silvershop/shipping: 10 characters, one postcode).
+SilverShop\Shipping\Model\RegionRestriction:
+  db:
+    PostalCode: 'Varchar(255)'

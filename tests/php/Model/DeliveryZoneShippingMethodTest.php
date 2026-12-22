@@ -5,19 +5,20 @@ declare(strict_types=1);
 namespace SilverShop\DeliveryZones\Tests\Model;
 
 use SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod;
-use SilverShop\Model\Address;
-use SilverShop\Shipping\Model\Zone;
+use SilverShop\DeliveryZones\Tests\ZoneFixture;
 use SilverShop\Shipping\Model\ZoneRegion;
-use SilverShop\Shipping\Model\ZonedShippingRate;
 use SilverShop\Shipping\ShippingPackage;
 use SilverStripe\Dev\SapphireTest;
+use SilverStripe\Forms\GridField\GridField;
+use SilverStripe\Forms\GridField\GridFieldDataColumns;
 
 /**
- * The DeliveryZoneShippingMethod contract: the inherited zone engine supplies the availability gate +
- * per-zone fee, and the subclass adds the per-method minimum-order helpers.
+ * Where the shop delivers, what it costs and the minimum order.
  */
 class DeliveryZoneShippingMethodTest extends SapphireTest
 {
+    use ZoneFixture;
+
     protected $usesDatabase = true;
 
     public function testMinimumOrderHelpersWithNoMinimum(): void
@@ -26,7 +27,6 @@ class DeliveryZoneShippingMethodTest extends SapphireTest
 
         $this->assertFalse($method->hasMinimumOrder());
         $this->assertTrue($method->meetsMinimumOrder(0));
-        $this->assertTrue($method->meetsMinimumOrder(5));
         $this->assertSame(0.0, $method->getMinimumOrderShortfall(0));
         $this->assertSame('', $method->getMinimumOrderMessage(0));
     }
@@ -36,66 +36,77 @@ class DeliveryZoneShippingMethodTest extends SapphireTest
         $method = DeliveryZoneShippingMethod::create(['Name' => 'Local', 'MinOrderAmount' => 25]);
 
         $this->assertTrue($method->hasMinimumOrder());
-        $this->assertFalse($method->meetsMinimumOrder(10));
+        $this->assertFalse($method->meetsMinimumOrder(24.99));
         $this->assertTrue($method->meetsMinimumOrder(25));
-        $this->assertTrue($method->meetsMinimumOrder(30));
-
         $this->assertSame(15.0, $method->getMinimumOrderShortfall(10));
-        $this->assertSame(0.0, $method->getMinimumOrderShortfall(25));
         $this->assertSame(0.0, $method->getMinimumOrderShortfall(40));
-
-        $this->assertNotSame('', $method->getMinimumOrderMessage(10));
+        $this->assertStringContainsString('15', $method->getMinimumOrderMessage(10));
         $this->assertSame('', $method->getMinimumOrderMessage(25));
     }
 
-    public function testCalculateRateReturnsZoneFeeInArea(): void
+    public function testRateOnlyInTheZone(): void
     {
-        $method = $this->makeMethodWithZone(5.0, 25.0);
+        $method = $this->deliveryMethod('2130-2139, 2150');
 
-        $package = ShippingPackage::create(0, [0, 0, 0], ['value' => 10, 'quantity' => 1]);
-        $inArea = Address::create(['Country' => 'NZ']);
-
-        $this->assertEqualsWithDelta(5.0, (float) $method->calculateRate($package, $inArea), 0.001);
+        $this->assertSame(3.5, $method->calculateRate($this->package(), $this->address('2132JE')));
+        $this->assertSame(3.5, $method->calculateRate($this->package(), $this->address('2150 AB')));
+        $this->assertNull($method->calculateRate($this->package(), $this->address('9711 AB')));
+        $this->assertNull($method->calculateRate($this->package(), $this->address('2132', 'BE')));
     }
 
-    public function testCalculateRateReturnsNullOutOfArea(): void
+    public function testAnotherMethodsZoneDoesNotCount(): void
     {
-        $method = $this->makeMethodWithZone(5.0, 25.0);
+        $near = $this->deliveryMethod('2132');
+        $far = $this->deliveryMethod('9711', 0, [['Rate' => 9]], 'Far');
 
-        $package = ShippingPackage::create(0, [0, 0, 0], ['value' => 10, 'quantity' => 1]);
-        $outOfArea = Address::create(['Country' => 'AU']);
-
-        $this->assertNull(
-            $method->calculateRate($package, $outOfArea),
-            'A genuinely out-of-area address must yield a null rate (dropped by the estimator), not a fatal'
-        );
+        $this->assertNull($near->calculateRate($this->package(), $this->address('9711 AB')));
+        $this->assertSame(9.0, $far->calculateRate($this->package(), $this->address('9711 AB')));
     }
 
-    /**
-     * Create a DeliveryZoneShippingMethod with a single NZ delivery zone and a flat (unconstrained) rate.
-     */
-    private function makeMethodWithZone(float $rate, float $minOrder): DeliveryZoneShippingMethod
+    public function testFreeFromAnAmount(): void
     {
-        $zone = Zone::create(['Name' => 'Local']);
-        $zone->write();
-
-        $region = ZoneRegion::create(['Country' => 'NZ', 'ZoneID' => $zone->ID]);
-        $region->write();
-
-        $method = DeliveryZoneShippingMethod::create([
-            'Name' => 'Local delivery',
-            'Enabled' => 1,
-            'MinOrderAmount' => $minOrder,
+        $method = $this->deliveryMethod('2132', 0, [
+            ['Rate' => 3.5],
+            ['Rate' => 0, 'ValueMin' => 50, 'ValueMax' => 99999],
         ]);
-        $method->write();
 
-        $flatRate = ZonedShippingRate::create([
-            'Rate' => $rate,
-            'ZoneID' => $zone->ID,
-            'ZonedShippingMethodID' => $method->ID,
-        ]);
-        $flatRate->write();
+        $this->assertSame(3.5, $method->calculateRate($this->package(49.99), $this->address('2132 JE')));
+        $this->assertSame(0.0, $method->calculateRate($this->package(50), $this->address('2132 JE')));
+    }
 
-        return $method;
+    public function testNoRateOutsideItsLimits(): void
+    {
+        $method = $this->deliveryMethod('2132', 0, [['Rate' => 3.5, 'QuantityMin' => 1, 'QuantityMax' => 10]]);
+
+        $this->assertSame(3.5, $method->calculateRate($this->package(10, 10), $this->address('2132 JE')));
+        $this->assertNull($method->calculateRate($this->package(10, 11), $this->address('2132 JE')));
+    }
+
+    public function testManyPostcodesFitInOneRegion(): void
+    {
+        $list = implode(', ', array_map(static fn (int $n): string => $n . '-' . ($n + 5), range(1000, 1190, 10)));
+        $method = $this->deliveryMethod($list);
+
+        $this->assertSame($list, ZoneRegion::get()->first()->PostalCode);
+        $this->assertSame(3.5, $method->calculateRate($this->package(), $this->address('1195 AB')));
+    }
+
+    public function testCmsShowsTheZoneByName(): void
+    {
+        $method = $this->deliveryMethod('2132');
+        $rates = $method->getCMSFields()->dataFieldByName('Rates');
+
+        $this->assertInstanceOf(GridField::class, $rates);
+        $columns = $rates->getConfig()->getComponentByType(GridFieldDataColumns::class);
+        $this->assertArrayHasKey('Zone.Name', $columns->getDisplayFields($rates));
+        $this->assertArrayNotHasKey('ZoneID', $columns->getDisplayFields($rates));
+
+        $postcode = ZoneRegion::get()->first()->getCMSFields()->dataFieldByName('PostalCode');
+        $this->assertStringContainsString('2130-2139', (string) $postcode->getDescription());
+    }
+
+    private function package(float $value = 10, int $quantity = 1): ShippingPackage
+    {
+        return ShippingPackage::create(0, [0, 0, 0], ['value' => $value, 'quantity' => $quantity]);
     }
 }

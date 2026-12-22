@@ -1,6 +1,6 @@
 {
     "name": "silvershop-suite/delivery-zones",
-    "description": "Local-delivery zones for SilverShop: a postcode-keyed availability gate, a per-zone delivery fee, and a first-class per-zone minimum-order gate with a proper \"add X more\" / \"we don't deliver to your area\" checkout message — built on silvershop/shipping's zone engine (DeliveryZoneShippingMethod extends ZonedShippingMethod).",
+    "description": "Delivery by the shop itself for SilverShop: zones by postcode (ranges too), a fee per zone and a minimum order, with a clear message at checkout below the minimum",
     "type": "silverstripe-vendormodule",
     "license": "BSD-3-Clause",
     "keywords": [
@@ -27,8 +27,9 @@
     ],
     "require": {
         "php": "^8.3",
+        "silverstripe/cms": "^6.0",
         "silverstripe/framework": "^6.0",
-        "silvershop/core": "^6",
+        "silvershop/core": "^6.4",
         "silvershop/shipping": "^3.3"
     },
     "require-dev": {
@@ -38,10 +39,9 @@
         "squizlabs/php_codesniffer": "^3.0"
     },
     "suggest": {
-        "silvershop-suite/delivery-scheduling": "Adds delivery + pickup time-slot scheduling (windows, capacity, lead/prep, same-day cutoff, the checkout date+slot picker) on top of the zones this module gates.",
-        "silvershop-suite/click-and-collect": "Adds an addressless pickup method alongside delivery; a below-minimum delivery cart can still check out as pickup.",
-        "silvershop-suite/store-profile": "Supplies the shop address — the origin for radius-based zones (v2).",
-        "silvershop-suite/storefront": "Ships the styled checkout delivery messaging (under-minimum / out-of-area notices)."
+        "silvershop-suite/delivery-scheduling": "The customer picks a day and time for the delivery.",
+        "silvershop-suite/click-and-collect": "Pickup next to delivery, also for an order below the minimum.",
+        "silvershop-suite/storefront-components": "The delivery methods as cards at checkout, with how much to add for delivery."
     },
     "extra": {
         "branch-alias": {

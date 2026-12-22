@@ -4,34 +4,24 @@ declare(strict_types=1);
 
 namespace SilverShop\DeliveryZones\Model;
 
+use SilverShop\DeliveryZones\Service\DeliveryZones;
 use SilverShop\Model\Address;
 use SilverShop\ORM\FieldType\ShopCurrency;
-use SilverShop\Shipping\Model\Zone;
 use SilverShop\Shipping\Model\ZonedShippingMethod;
+use SilverShop\Shipping\Model\ZonedShippingRate;
 use SilverShop\Shipping\ShippingPackage;
 use SilverStripe\Forms\FieldList;
+use SilverStripe\Forms\GridField\GridField;
+use SilverStripe\Forms\GridField\GridFieldDataColumns;
 
 /**
- * A local-delivery shipping method.
+ * Delivery by the shop itself: where (zones), what it costs (a rate per zone) and from which order amount.
  *
- * It is a {@link ZonedShippingMethod} subclass, so it inherits — unchanged — the postcode zone-matching
- * engine (Zone / ZoneRegion / RegionRestriction), the per-zone rate grid ({@link ZonedShippingRate}), the
- * {@link \SilverShop\Shipping\ShippingEstimator} integration, the
- * {@link \SilverShop\Shipping\ShippingFrameworkModifier} line, and the automatic listing in
- * {@link \SilverShop\Shipping\Admin\ShippingMethodAdmin}. Two things come for free from that base and realise
- * the "availability gate + per-zone fee" half of the spec:
+ * It is a {@link ZonedShippingMethod}, so zones, rates, the checkout and the CMS are silvershop/shipping's. It adds:
  *
- *  - Availability gate: {@link calculateRate()} returns null when no delivery zone matches the buyer's
- *    address, so the estimator drops the method — i.e. "we don't deliver to your area" (the checkout
- *    extension turns that silent absence into an explicit message).
- *  - Per-zone fee: the matched zone's {@link ZonedShippingRate} row (a flat row with no
- *    weight/volume/value/quantity constraints, or a constrained one) supplies the delivery cost.
- *
- * What this subclass adds is the one thing the zone-rate matrix expresses only clumsily (via a vanishing
- * ValueMin row): a first-class, per-method {@link $MinOrderAmount} with a proper "add X more" message. The
- * minimum is a *gate*, not an order modifier — it never alters totals; it blocks the delivery method at
- * checkout (see {@link \SilverShop\DeliveryZones\Forms\DeliveryMinimumValidator}) while pickup, if offered,
- * stays available.
+ * - postcodes as a shop thinks of them: a range, or only the first part ({@see DeliveryZones});
+ * - a minimum order. Below it the method is still shown, with how much to add, but the order can't be placed with it.
+ *   It never changes the total, and pickup stays available.
  *
  * @property float $MinOrderAmount
  */
@@ -53,22 +43,44 @@ class DeliveryZoneShippingMethod extends ZonedShippingMethod
     private static string $plural_name = 'Local delivery zone methods';
 
     /**
-     * Guarded availability gate.
+     * The lowest rate for the zones this address is in, or null when the shop doesn't deliver there.
      *
-     * The inherited {@link ZonedShippingMethod::calculateRate()} dereferences
-     * {@link Zone::get_zones_for_address()} without a null check, which fatals for a genuinely out-of-area
-     * address (the method returns null, not an empty list, when nothing matches). Out-of-area is a first-class
-     * case for local delivery, so we short-circuit it to a clean null rate (→ the estimator drops the method)
-     * and only delegate to the parent rate grid when a zone actually matches.
+     * As {@link ZonedShippingMethod::calculateRate()}, with the zones found by {@see DeliveryZones}.
      */
     public function calculateRate(ShippingPackage $package, Address $address): float|int|null
     {
-        $zones = Zone::get_zones_for_address($address);
-        if ($zones === null || !$zones->exists()) {
-            return $this->CalculatedRate = null;
+        $zones = DeliveryZones::singleton()->matching($address, $this->Rates()->column('ZoneID'));
+        if ($zones !== []) {
+            foreach ($this->Rates()->filter('ZoneID', $zones)->sort('Rate') as $rate) {
+                if ($this->isRateFor($rate, $package)) {
+                    return $this->CalculatedRate = (float) $rate->Rate;
+                }
+            }
         }
 
-        return parent::calculateRate($package, $address);
+        return $this->CalculatedRate = null;
+    }
+
+    /**
+     * A rate without limits always applies; otherwise the package has to be within one of its limits.
+     */
+    private function isRateFor(ZonedShippingRate $rate, ShippingPackage $package): bool
+    {
+        $isUnlimited = true;
+        foreach (['Weight', 'Volume', 'Value', 'Quantity'] as $limit) {
+            $min = (float) $rate->getField($limit . 'Min');
+            $max = (float) $rate->getField($limit . 'Max');
+            if ($min === 0.0 && $max === 0.0) {
+                continue;
+            }
+            $isUnlimited = false;
+            $actual = (float) $package->{strtolower($limit)}();
+            if ($max > 0 && $min >= 0 && $min < $max && $actual >= $min && $actual <= $max) {
+                return true;
+            }
+        }
+
+        return $isUnlimited;
     }
 
     /**
@@ -124,14 +136,22 @@ class DeliveryZoneShippingMethod extends ZonedShippingMethod
     {
         $fields = parent::getCMSFields();
 
-        $fields->dataFieldByName('MinOrderAmount')?->setDescription(
-            _t(
-                self::class . '.MinOrderAmountDesc',
-                'Minimum order subtotal required for delivery in this zone. Leave at 0 for no minimum. Below it '
-                . 'the delivery method is blocked at checkout with an "add X more" message (pickup, if offered, '
-                . 'stays available) — it never changes the order total.'
-            )
-        );
+        $fields->dataFieldByName('MinOrderAmount')?->setDescription(_t(
+            self::class . '.MinOrderAmountDesc',
+            'From this amount the shop delivers: the products, before discount and delivery costs. Below it the checkout '
+            . 'says how much to add. 0 = no minimum. For another minimum in another zone, add a second method.'
+        ));
+
+        // The zone by its name instead of its number.
+        $rates = $fields->dataFieldByName('Rates');
+        if ($rates instanceof GridField) {
+            $columns = $rates->getConfig()->getComponentByType(GridFieldDataColumns::class);
+            if ($columns instanceof GridFieldDataColumns) {
+                $shown = $columns->getDisplayFields($rates);
+                unset($shown['ZoneID']);
+                $columns->setDisplayFields(['Zone.Name' => _t(self::class . '.Zone', 'Zone')] + $shown);
+            }
+        }
 
         return $fields;
     }

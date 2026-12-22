@@ -1,9 +1,12 @@
 es:
   SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod:
-    SINGULARNAME: 'Método de zona de reparto local'
-    PLURALNAME: 'Métodos de zona de reparto local'
+    SINGULARNAME: 'Método de reparto por zonas'
+    PLURALNAME: 'Métodos de reparto por zonas'
     db_MinOrderAmount: 'Importe mínimo del pedido'
-    MinOrderAmountDesc: 'Importe mínimo del pedido (subtotal) requerido para el reparto en esta zona. Deja 0 para no exigir mínimo. Por debajo, el método de reparto se bloquea en el pago con un mensaje de « añade X más » (la recogida, si se ofrece, sigue disponible) — nunca cambia el total del pedido.'
-    MinOrderMessage: 'El pedido mínimo para el reparto es {min}. Añade {shortfall} más para que te entreguemos el pedido.'
+    MinOrderAmountDesc: 'A partir de este importe la tienda reparte: los productos, antes de descuentos y gastos de reparto. Por debajo, la página de pago indica cuánto falta. 0 = sin mínimo. Para otro mínimo en otra zona, añade un segundo método.'
+    MinOrderMessage: 'El pedido mínimo para el reparto es {min}. Añade {shortfall} más para recibir el pedido en casa.'
+    Zone: 'Zona'
   SilverShop\DeliveryZones\Extension\CheckoutStepDeliveryZoneExtension:
-    OutOfArea: 'Lo sentimos, actualmente no repartimos en tu zona.'
+    OutOfArea: 'Lo sentimos, no repartimos en esta dirección.'
+  SilverShop\DeliveryZones\Extension\ZoneRegionExtension:
+    PostalCodeDesc: 'Para el reparto propio: uno o varios códigos postales, separados por comas. 28001-28055 es un rango, 280* es todo lo que empieza por 280 y * es en todas partes. Los demás métodos por zonas solo admiten un código postal exacto o *.'
