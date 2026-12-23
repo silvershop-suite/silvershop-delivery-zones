@@ -61,8 +61,16 @@ add a second method with its own zone.
 - The delivery method is shown for addresses in a zone, also below the minimum, with how much to add.
 - Below the minimum the order can't go on with that method, in the stepped and the one-page checkout. When the cart drops
   below it later, the last step goes back to the choice of the method.
-- In the stepped checkout a message says so when nothing can be delivered to the address. It isn't shown when another
-  method, such as a carrier, does go there.
+- A message says so when nothing can be delivered to the address: in the stepped checkout, and on one page with
+  silvershop-suite/storefront-components 1.0.5 or newer. It isn't shown when another method, such as a carrier, does go
+  there. Every method counts as going there, except the pickup of silvershop-suite/click-and-collect. Does your shop
+  have its own pickup method? Add its class:
+
+  ```yaml
+  SilverShop\DeliveryZones\Service\DeliveryZones:
+    pickup_methods:
+      - App\Model\MyPickupMethod
+  ```
 
 The module doesn't change the order total, and orders made in the CMS aren't checked.
 

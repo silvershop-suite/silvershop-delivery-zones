@@ -6,8 +6,10 @@ namespace SilverShop\DeliveryZones\Service;
 
 use SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod;
 use SilverShop\Model\Address;
+use SilverShop\Shipping\Model\ShippingMethod;
 use SilverShop\Shipping\Model\ZonedShippingRate;
 use SilverShop\Shipping\Model\ZoneRegion;
+use SilverStripe\Core\Config\Configurable;
 use SilverStripe\Core\Injector\Injectable;
 
 /**
@@ -16,7 +18,33 @@ use SilverStripe\Core\Injector\Injectable;
  */
 class DeliveryZones
 {
+    use Configurable;
     use Injectable;
+
+    /**
+     * Shipping methods where the customer collects the order: any other method brings it to the address. Add the
+     * class of your own pickup method.
+     *
+     * @config
+     * @var array<int, string>
+     */
+    private static array $pickup_methods = [
+        'SilverShop\\ClickAndCollect\\Model\\PickupShippingMethod',
+    ];
+
+    /**
+     * Not requiresAddress(): that is also false for a carrier with one price for every address.
+     */
+    public function isPickup(ShippingMethod $method): bool
+    {
+        foreach ((array) static::config()->get('pickup_methods') as $class) {
+            if (is_a($method, (string) $class)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * The IDs of the zones (of the ones given) this address is in.

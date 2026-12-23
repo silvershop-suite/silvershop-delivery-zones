@@ -7,8 +7,11 @@ namespace SilverShop\DeliveryZones\Extension;
 use SilverShop\Cart\ShoppingCart;
 use SilverShop\DeliveryZones\Forms\DeliveryMinimumValidator;
 use SilverShop\DeliveryZones\Model\DeliveryZoneShippingMethod;
+use SilverShop\DeliveryZones\Service\DeliveryZones;
+use SilverShop\Model\Address;
 use SilverShop\Model\Order;
 use SilverShop\Page\CheckoutPageController;
+use SilverShop\Shipping\Model\ShippingMethod;
 use SilverStripe\Core\Convert;
 use SilverStripe\Core\Extension;
 use SilverStripe\Forms\Form;
@@ -22,7 +25,8 @@ use SilverStripe\Model\ArrayData;
  * - the step where the shipping method is chosen says so when nothing can be delivered to the address, or how much to
  *   add for delivery, and doesn't continue with a delivery method below its minimum;
  * - a later step goes back to that one when the cart dropped below the minimum afterwards;
- * - the cards of silvershop-suite/storefront-components say how much to add (stepped and one page).
+ * - the cards of silvershop-suite/storefront-components say how much to add (stepped and one page), and its one-page
+ *   form says so when nothing can be delivered to the address.
  *
  * The one-page form itself is checked in {@see OrderDeliveryZoneExtension}.
  *
@@ -93,22 +97,37 @@ class CheckoutStepDeliveryZoneExtension extends Extension
     }
 
     /**
-     * What to say above the methods, or '' when there is nothing to say.
+     * Above the options on the one-page form of silvershop-suite/storefront-components, for the address as the form
+     * shows it.
+     *
+     * @param iterable<ShippingMethod> $options the methods offered for it
+     */
+    protected function updateSilverShopShippingNotice(string &$notice, Address $address, iterable $options): void
+    {
+        // Something is said already: nothing at all is offered for this address.
+        if ($notice === '' && $this->isKnown($address) && $this->isOutOfArea($options)) {
+            $notice = $this->outOfArea();
+        }
+    }
+
+    /**
+     * What to say above the methods in the delivery step, or '' when there is nothing to say.
      */
     private function notice(Order $order): string
     {
         $address = $order->getShippingAddress();
-        if (!DeliveryZoneShippingMethod::get()->filter('Enabled', 1)->exists() || !$address?->exists()) {
+        if (!$address?->exists()) {
             return '';
+        }
+        $options = $order->getShippingEstimates();
+        if ($this->isOutOfArea($options)) {
+            return $this->outOfArea();
         }
 
         $subtotal = (float) $order->SubTotal();
         $closest = null;
-        $isSent = false;
-        foreach ($order->getShippingEstimates() as $method) {
+        foreach ($options as $method) {
             if (!$method instanceof DeliveryZoneShippingMethod) {
-                // A carrier that goes there: the address isn't out of reach. Pickup needs no address.
-                $isSent = $isSent || $method->requiresAddress();
                 continue;
             }
             if ($method->meetsMinimumOrder($subtotal)) {
@@ -118,11 +137,39 @@ class CheckoutStepDeliveryZoneExtension extends Extension
                 $closest = $method;
             }
         }
-        if ($closest === null) {
-            return $isSent ? '' : _t(self::class . '.OutOfArea', "Sorry, we don't deliver to this address.");
+
+        return $closest === null || $this->hasCards() ? '' : $closest->getMinimumOrderMessage($subtotal);
+    }
+
+    /**
+     * The shop delivers itself, but nothing goes to this address: no local delivery and no carrier, only a pickup or
+     * nothing at all.
+     *
+     * @param iterable<ShippingMethod> $options the methods offered for the address
+     */
+    private function isOutOfArea(iterable $options): bool
+    {
+        $zones = DeliveryZones::singleton();
+        foreach ($options as $method) {
+            if (!$zones->isPickup($method)) {
+                return false;
+            }
         }
 
-        return $this->hasCards() ? '' : $closest->getMinimumOrderMessage($subtotal);
+        return DeliveryZoneShippingMethod::get()->filter('Enabled', 1)->exists();
+    }
+
+    /**
+     * Enough of the address is filled in to tell: the zones go by postcode, and some countries have none.
+     */
+    private function isKnown(Address $address): bool
+    {
+        return $address->exists() || trim((string) $address->PostalCode) !== '' || $address->validate()->isValid();
+    }
+
+    private function outOfArea(): string
+    {
+        return _t(self::class . '.OutOfArea', "Sorry, we don't deliver to this address.");
     }
 
     /**
